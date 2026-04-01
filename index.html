@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Super Multiplications</title>
+    <style>
+        :root {
+            --primary-color: #4CAF50;
+            --secondary-color: #FF9800;
+            --bg-color: #E0F7FA;
+            --text-color: #263238;
+            --btn-bg: #FFFFFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 480px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 28px;
+            color: #00838F;
+            margin: 10px 0;
+        }
+
+        #score-container {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--secondary-color);
+            background: #FFF3E0;
+            padding: 8px 16px;
+            border-radius: 20px;
+            display: inline-block;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Menu Styles */
+        #menu-screen h2 {
+            text-align: center;
+            font-size: 22px;
+        }
+
+        .table-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .btn-table {
+            background-color: var(--btn-bg);
+            border: 3px solid #00BCD4;
+            border-radius: 15px;
+            padding: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #00BCD4;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #0097A7;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .btn-table:active {
+            transform: translateY(6px);
+            box-shadow: 0 0 0 #0097A7;
+        }
+
+        /* Learn Screen Styles */
+        #learn-screen {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .table-display {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            margin: 20px 0;
+            width: 100%;
+            max-width: 300px;
+            font-size: 22px;
+            color: var(--text-color);
+            line-height: 1.8;
+            text-align: center;
+        }
+
+        .table-display strong {
+            color: var(--primary-color);
+            font-size: 24px;
+        }
+
+        .btn-start {
+            background-color: var(--primary-color);
+            border: none;
+            border-radius: 12px;
+            padding: 15px 30px;
+            font-size: 22px;
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #388E3C;
+            transition: transform 0.1s, box-shadow 0.1s;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .btn-start:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 #388E3C;
+        }
+
+        /* Game Styles */
+        #game-screen {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .question-box {
+            font-size: 40px;
+            font-weight: bold;
+            margin: 20px 0;
+            background: white;
+            padding: 20px 30px;
+            border-radius: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #answer-box {
+            display: inline-block;
+            min-width: 60px;
+            height: 55px;
+            border-bottom: 4px dashed #B0BEC5;
+            color: var(--primary-color);
+            text-align: center;
+        }
+
+        #feedback {
+            height: 30px;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .success {
+            color: #4CAF50;
+        }
+
+        .error {
+            color: #F44336;
+        }
+
+        /* Custom Numpad */
+        .numpad {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .btn-num,
+        .btn-action {
+            background-color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 15px;
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #CFD8DC;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .btn-num:active,
+        .btn-action:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 #CFD8DC;
+        }
+
+        .btn-action {
+            background-color: #FFF9C4;
+            color: #F57F17;
+            box-shadow: 0 5px 0 #FBC02D;
+        }
+
+        .btn-back {
+            margin-top: 30px;
+            padding: 12px 24px;
+            font-size: 16px;
+            background-color: transparent;
+            border: 2px solid #90A4AE;
+            border-radius: 10px;
+            color: #607D8B;
+            cursor: pointer;
+        }
+
+        /* Victory Screen */
+        #victory-message {
+            text-align: center;
+            background: #FFF9C4;
+            padding: 20px;
+            border-radius: 15px;
+            border: 3px solid #FBC02D;
+            margin: 20px 0;
+            color: #F57F17;
+        }
+
+        #victory-message h3 {
+            font-size: 28px;
+            margin: 0 0 10px 0;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="app">
+        <header>
+            <h1>🚀 Multiplications</h1>
+            <div id="score-container">⭐ Score: <span id="score">0</span>/100</div>
+        </header>
+
+        <main id="menu-screen">
+            <h2>Choisis ta table !</h2>
+            <div class="table-grid" id="table-buttons">
+            </div>
+        </main>
+
+        <main id="learn-screen" class="hidden">
+            <h2 id="learn-table-title" style="margin:0; color:#00838F;"></h2>
+            <div id="table-display" class="table-display">
+            </div>
+            <button class="btn-start" onclick="startDefi()">Commencer le défi !</button>
+            <button class="btn-back" onclick="showMenu()">Retour au menu</button>
+        </main>
+
+        <main id="game-screen" class="hidden">
+            <h2 id="current-table-title" style="margin:0; color:#00838F;"></h2>
+
+            <div id="play-area">
+                <div class="question-box">
+                    <span id="op1"></span> x <span id="op2"></span> = <span id="answer-box"></span>
+                </div>
+
+                <div id="feedback"></div>
+
+                <div class="numpad">
+                    <button class="btn-num" onclick="pressNum(1)">1</button>
+                    <button class="btn-num" onclick="pressNum(2)">2</button>
+                    <button class="btn-num" onclick="pressNum(3)">3</button>
+                    <button class="btn-num" onclick="pressNum(4)">4</button>
+                    <button class="btn-num" onclick="pressNum(5)">5</button>
+                    <button class="btn-num" onclick="pressNum(6)">6</button>
+                    <button class="btn-num" onclick="pressNum(7)">7</button>
+                    <button class="btn-num" onclick="pressNum(8)">8</button>
+                    <button class="btn-num" onclick="pressNum(9)">9</button>
+                    <button class="btn-action" onclick="clearInput()">C</button>
+                    <button class="btn-num" onclick="pressNum(0)">0</button>
+                    <button class="btn-action" onclick="checkAnswer()">OK</button>
+                </div>
+            </div>
+
+            <div id="victory-message" class="hidden">
+                <h3></h3>
+                <p></p>
+            </div>
+
+            <button class="btn-back" onclick="showMenu()">Changer de table</button>
+        </main>
+    </div>
+
+    <script>
+        // DOM Elements
+        const menuScreen = document.getElementById('menu-screen');
+        const learnScreen = document.getElementById('learn-screen');
+        const gameScreen = document.getElementById('game-screen');
+
+        const tableButtonsContainer = document.getElementById('table-buttons');
+        const learnTableTitle = document.getElementById('learn-table-title');
+        const tableDisplay = document.getElementById('table-display');
+
+        const playArea = document.getElementById('play-area');
+        const victoryMessage = document.getElementById('victory-message');
+        const op1El = document.getElementById('op1');
+        const op2El = document.getElementById('op2');
+        const answerBox = document.getElementById('answer-box');
+        const feedbackEl = document.getElementById('feedback');
+        const scoreEl = document.getElementById('score');
+        const currentTableTitle = document.getElementById('current-table-title');
+
+        // State
+        let currentTable = 2;
+        let currentMultiplier = 1;
+        let currentInput = "";
+        let score = 0;
+        let availableMultipliers = [];
+
+        // Init Menu (Tables 2 to 9)
+        for (let i = 2; i <= 9; i++) {
+            const btn = document.createElement('button');
+            btn.className = 'btn-table';
+            btn.textContent = `Table de ${i}`;
+            btn.onclick = () => showLearnScreen(i);
+            tableButtonsContainer.appendChild(btn);
+        }
+
+        function showLearnScreen(table) {
+            currentTable = table;
+            learnTableTitle.textContent = `Table de ${table}`;
+
+            // Génère l'affichage complet de la table
+            let tableHTML = '';
+            for (let i = 1; i <= 10; i++) {
+                tableHTML += `<div>${table} x ${i} = <strong>${table * i}</strong></div>`;
+            }
+            tableDisplay.innerHTML = tableHTML;
+
+            // Masque le menu, affiche l'écran de révision
+            menuScreen.classList.add('hidden');
+            learnScreen.classList.remove('hidden');
+        }
+
+        function startDefi() {
+            currentTableTitle.textContent = `Défi : Table de ${currentTable}`;
+
+            // Réinitialisation du score et de la pioche
+            score = 0;
+            scoreEl.textContent = score;
+            availableMultipliers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+            // Gestion de l'affichage
+            learnScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            victoryMessage.classList.add('hidden');
+            playArea.classList.remove('hidden');
+
+            generateQuestion();
+        }
+
+        function showMenu() {
+            // Masque tous les écrans secondaires pour revenir au menu propre
+            learnScreen.classList.add('hidden');
+            gameScreen.classList.add('hidden');
+            menuScreen.classList.remove('hidden');
+        }
+
+        function generateQuestion() {
+            // Vérifie si la table est terminée
+            if (availableMultipliers.length === 0) {
+                showVictory();
+                return;
+            }
+
+            // Tire un index au hasard dans la pioche restante
+            const randomIndex = Math.floor(Math.random() * availableMultipliers.length);
+            // Récupère la valeur et la retire du tableau pour ne plus retomber dessus
+            currentMultiplier = availableMultipliers.splice(randomIndex, 1)[0];
+
+            // Affichage strict : Table x Multiplicateur
+            op1El.textContent = currentTable;
+            op2El.textContent = currentMultiplier;
+
+            currentInput = "";
+            answerBox.textContent = "";
+            feedbackEl.textContent = "";
+            feedbackEl.className = "";
+        }
+
+        function showVictory() {
+            playArea.classList.add('hidden');
+
+            const victoryTitle = victoryMessage.querySelector('h3');
+            const victoryText = victoryMessage.querySelector('p');
+
+            if (score === 100) {
+                victoryTitle.textContent = "🏆 Champion ! 🏆";
+                victoryText.textContent = "Parfait ! Tu as fait un sans-faute, tu connais cette table par cœur !";
+            } else if (score >= 80) {
+                victoryTitle.textContent = "🌟 Super ! 🌟";
+                victoryText.textContent = `Ton score est de ${score}/100. Bravo, tu y es presque !`;
+            } else if (score >= 50) {
+                victoryTitle.textContent = "👍 Bien joué ! 👍";
+                victoryText.textContent = `Ton score est de ${score}/100. Tu es sur la bonne voie, continue de t'entraîner !`;
+            } else if (score >= 10) {
+                victoryTitle.textContent = "💪 Courage ! 💪";
+                victoryText.textContent = `Ton score est de ${score}/100. C'est un bon début, retente ta chance pour faire mieux !`;
+            } else {
+                victoryTitle.textContent = "🙈 Oups ! 🙈";
+                victoryText.textContent = "Score : 0/100. Ne te décourage pas, on va y arriver ! Relance la partie !";
+            }
+
+            victoryMessage.classList.remove('hidden');
+        }
+
+        // Gestion du clavier virtuel
+        function pressNum(num) {
+            if (currentInput.length < 3) {
+                currentInput += num;
+                answerBox.textContent = currentInput;
+            }
+        }
+
+        function clearInput() {
+            currentInput = "";
+            answerBox.textContent = "";
+        }
+
+        function checkAnswer() {
+            if (currentInput === "") return;
+
+            const correctAnswer = currentTable * currentMultiplier;
+            const userAnswer = parseInt(currentInput, 10);
+
+            if (userAnswer === correctAnswer) {
+                feedbackEl.textContent = "✨ Bravo ! ✨";
+                feedbackEl.className = "success";
+                score += 10;
+                scoreEl.textContent = score;
+            } else {
+                // Donne la bonne réponse
+                feedbackEl.textContent = `Oups ! C'était ${correctAnswer} 🙈`;
+                feedbackEl.className = "error";
+            }
+
+            currentInput = "";
+            answerBox.textContent = "";
+
+            // Passe à la question suivante après 1.5 seconde
+            setTimeout(() => {
+                generateQuestion();
+            }, 1500);
+        }
+    </script>
+</body>
+
+</html>
