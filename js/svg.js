@@ -172,8 +172,7 @@ export function makeHeroSVG(kind, skin = "base") {
                <circle cx="84" cy="20" r="4" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.5"/>`,
         crystal: `<polygon points="18,14 23,24 18,34 13,24" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
                   <polygon points="84,12 88,20 84,28 80,20" fill="#BAE6FD" stroke="#0369A1" stroke-width="1.5"/>`,
-        shadow: `<circle cx="50" cy="50" r="44" fill="none" stroke="rgba(168,85,247,0.55)" stroke-width="3" stroke-dasharray="6 5"/>
-                 <circle cx="16" cy="28" r="3.5" fill="#C084FC"/>
+        shadow: `<circle cx="16" cy="28" r="3.5" fill="#C084FC"/>
                  <circle cx="84" cy="24" r="3" fill="#A855F7"/>`
     };
 

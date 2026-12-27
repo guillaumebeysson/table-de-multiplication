@@ -107,6 +107,9 @@
             <section class="options-card" aria-label="Options du combat">
                 <div class="options-title">Options du combat</div>
                 <div class="options-grid">
+                    <button type="button" class="opt-toggle" data-opt="revenge" aria-pressed="true">
+                        ⚔️ Normal
+                    </button>
                     <button type="button" class="opt-toggle" data-opt="reverse" aria-pressed="false">
                         🔄 Inverser
                     </button>
@@ -115,9 +118,6 @@
                     </button>
                     <button type="button" class="opt-toggle" data-opt="chrono" aria-pressed="false">
                         ⏱️ Chrono
-                    </button>
-                    <button type="button" class="opt-toggle" data-opt="revenge" aria-pressed="true">
-                        🔁 Revanche
                     </button>
                 </div>
             </section>
@@ -260,7 +260,7 @@
                         Gardien suivant →
                     </button>
                     <button type="button" id="btn-retry-battle" class="btn-secondary-solid">
-                        🔁 Rejouer
+                        Rejouer
                     </button>
                     <button type="button" class="btn-back" data-action="go-menu">
                         ← Retour à la carte
