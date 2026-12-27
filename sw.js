@@ -1,8 +1,21 @@
-const CACHE_NAME = 'super-multiplications-v1';
+const CACHE_NAME = 'super-multiplications-v3';
 const ASSETS = [
     '/',
     '/style.css',
     '/script.js',
+    '/js/config.js',
+    '/js/svg.js',
+    '/js/data.js',
+    '/js/storage.js',
+    '/js/audio.js',
+    '/js/dom.js',
+    '/js/state.js',
+    '/js/styles.js',
+    '/js/ui.js',
+    '/js/battle.js',
+    '/js/modals.js',
+    '/js/events.js',
+    '/js/main.js',
     '/manifest.webmanifest',
     '/icons/icon-192x192.png',
     '/icons/icon-512x512.png'
