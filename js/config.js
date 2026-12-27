@@ -7,9 +7,9 @@ export const FEEDBACK_OK_MS = 820;
 export const FEEDBACK_ERR_MS = 2100;
 export const MAX_WEAPON_LEVEL = 3;
 export const PRESTIGE_HP_BONUS = 10;
-export const PRESTIGE_STAR_REQ = TOTAL_STARS_MAX;
 export const TOTAL_TABLES_COUNT = 8; // Tables 2 à 9
 export const TOTAL_STARS_MAX = TOTAL_TABLES_COUNT * 4 * 3; // 96 étoiles
+export const PRESTIGE_STAR_REQ = TOTAL_STARS_MAX;
 
 export const GAME_MODES = [
     { id: "normal", label: "Normal", icon: "⚔️" },
