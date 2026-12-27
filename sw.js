@@ -10,7 +10,6 @@ const ASSETS = [
     '/js/audio.js',
     '/js/dom.js',
     '/js/state.js',
-    '/js/styles.js',
     '/js/ui.js',
     '/js/battle.js',
     '/js/modals.js',
