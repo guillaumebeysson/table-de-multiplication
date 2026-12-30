@@ -29,14 +29,135 @@ export const SHOP_HEROES = [
 ];
 
 export const SHOP_WEAPONS = [
-    { id: "sword", name: "Épée", icon: "⚔️", price: 0, upgradeCosts: { 2: 120, 3: 280 } },
-    { id: "fire", name: "Boule de feu", icon: "🔥", price: 80, upgradeCosts: { 2: 180, 3: 380 } },
-    { id: "bolt", name: "Éclair", icon: "⚡", price: 150, upgradeCosts: { 2: 280, 3: 550 } },
-    { id: "ice", name: "Lame de glace", icon: "❄️", price: 240, upgradeCosts: { 2: 400, 3: 750 } },
-    { id: "rainbow", name: "Rayon magique", icon: "🌈", price: 400, upgradeCosts: { 2: 650, 3: 1100 } },
-    { id: "astral", name: "Lame Astrale", icon: "🌟", price: 0, prestigeReq: 1, upgradeCosts: { 2: 350, 3: 700 } },
-    { id: "galaxy", name: "Sceptre Galactique", icon: "🪐", price: 0, prestigeReq: 3, upgradeCosts: { 2: 500, 3: 1000 } }
+    {
+        id: "sword",
+        name: "Épée",
+        icon: "⚔️",
+        price: 0,
+        upgradeCosts: { 2: 120, 3: 280 },
+        dmgBonus: [0, 1, 2],
+        powerName: "Classique",
+        power: {}
+    },
+    {
+        id: "fire",
+        name: "Boule de feu",
+        icon: "🔥",
+        price: 80,
+        upgradeCosts: { 2: 180, 3: 380 },
+        dmgBonus: [0, 1, 2],
+        powerName: "Brûlure",
+        power: { burnDmg: [1, 2, 3] }
+    },
+    {
+        id: "bolt",
+        name: "Éclair",
+        icon: "⚡",
+        price: 150,
+        upgradeCosts: { 2: 280, 3: 550 },
+        dmgBonus: [0, 1, 2],
+        powerName: "Double coup",
+        power: { doubleChance: [0.25, 0.4, 0.55] }
+    },
+    {
+        id: "ice",
+        name: "Lame de glace",
+        icon: "❄️",
+        price: 240,
+        upgradeCosts: { 2: 400, 3: 750 },
+        dmgBonus: [0, 1, 2],
+        powerName: "Gel",
+        power: { shieldCharges: [1, 1, 2], chronoBonusMs: [2000, 3500, 5000] }
+    },
+    {
+        id: "rainbow",
+        name: "Rayon magique",
+        icon: "🌈",
+        price: 400,
+        upgradeCosts: { 2: 650, 3: 1100 },
+        dmgBonus: [0, 1, 2],
+        powerName: "Combo",
+        power: { comboStep: [3, 2, 2], comboDmg: [1, 1, 2] }
+    },
+    {
+        id: "astral",
+        name: "Lame Astrale",
+        icon: "🌟",
+        price: 0,
+        prestigeReq: 1,
+        upgradeCosts: { 2: 350, 3: 700 },
+        dmgBonus: [1, 2, 3],
+        powerName: "Étoile dorée",
+        power: { coinMult: [1.3, 1.6, 2.0] }
+    },
+    {
+        id: "galaxy",
+        name: "Sceptre Galactique",
+        icon: "🪐",
+        price: 0,
+        prestigeReq: 3,
+        upgradeCosts: { 2: 500, 3: 1000 },
+        dmgBonus: [2, 3, 5],
+        powerName: "Supernova",
+        power: { supernovaEvery: [5, 4, 4], supernovaDmg: [5, 7, 10] }
+    }
 ];
+
+function fmtSec(ms) {
+    return (ms / 1000).toFixed(1).replace(".0", "").replace(".", ",");
+}
+
+export function getWeaponStats(weapon, level = 1) {
+    const idx = Math.max(0, Math.min(2, (level || 1) - 1));
+    const dmgBonus = weapon.dmgBonus?.[idx] ?? (level - 1);
+    const p = weapon.power || {};
+    const stats = {
+        dmgBonus,
+        burnDmg: p.burnDmg ? p.burnDmg[idx] : 0,
+        doubleChance: p.doubleChance ? p.doubleChance[idx] : 0,
+        shieldCharges: p.shieldCharges ? p.shieldCharges[idx] : 0,
+        chronoBonusMs: p.chronoBonusMs ? p.chronoBonusMs[idx] : 0,
+        comboStep: p.comboStep ? p.comboStep[idx] : 0,
+        comboDmg: p.comboDmg ? p.comboDmg[idx] : 0,
+        coinMult: p.coinMult ? p.coinMult[idx] : 1,
+        supernovaEvery: p.supernovaEvery ? p.supernovaEvery[idx] : 0,
+        supernovaDmg: p.supernovaDmg ? p.supernovaDmg[idx] : 0,
+        summary: "",
+        shortLabel: ""
+    };
+
+    switch (weapon.id) {
+        case "fire":
+            stats.summary = `Brûlure : ${stats.burnDmg} PV au tour suivant`;
+            stats.shortLabel = `Brûlure ${stats.burnDmg} PV`;
+            break;
+        case "bolt":
+            stats.summary = `${Math.round(stats.doubleChance * 100)} % de chance de double coup`;
+            stats.shortLabel = `Double ${Math.round(stats.doubleChance * 100)}%`;
+            break;
+        case "ice":
+            stats.summary = `${stats.shieldCharges} bouclier${stats.shieldCharges > 1 ? "s" : ""} • +${fmtSec(stats.chronoBonusMs)} s Chrono`;
+            stats.shortLabel = `${stats.shieldCharges}🛡️ • +${fmtSec(stats.chronoBonusMs)}s`;
+            break;
+        case "rainbow":
+            stats.summary = `+${stats.comboDmg} dégât tous les ${stats.comboStep} combos`;
+            stats.shortLabel = `+${stats.comboDmg}/${stats.comboStep} combos`;
+            break;
+        case "astral":
+            stats.summary = `+${Math.round((stats.coinMult - 1) * 100)} % de pièces gagnées`;
+            stats.shortLabel = `+${Math.round((stats.coinMult - 1) * 100)}% 🪙`;
+            break;
+        case "galaxy":
+            stats.summary = `Supernova +${stats.supernovaDmg} PV tous les ${stats.supernovaEvery} coups`;
+            stats.shortLabel = `+${stats.supernovaDmg} / ${stats.supernovaEvery} coups`;
+            break;
+        default:
+            stats.summary = "Attaque classique & équilibrée";
+            stats.shortLabel = `+${stats.dmgBonus} dégât`;
+    }
+
+    return stats;
+}
 
 export const SHOP_PETS = [
     { id: "slime", name: "Slime Azur", price: 90, bonusLabel: "+1 🪙 / coup", coinPerHit: 1 },

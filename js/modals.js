@@ -1,6 +1,6 @@
 import { HERO_SKINS, MAX_WEAPON_LEVEL, PRESTIGE_HP_BONUS, toRoman } from "./config.js";
 import { makeHeroSVG, makePetSVG } from "./svg.js";
-import { SHOP_HEROES, SHOP_WEAPONS, SHOP_PETS, BADGES } from "./data.js";
+import { SHOP_HEROES, SHOP_WEAPONS, SHOP_PETS, BADGES, getWeaponStats } from "./data.js";
 import {
     save,
     persistSave,
@@ -112,7 +112,6 @@ function renderHeroesShop() {
         }
         card.appendChild(btn);
 
-        // Sélecteur d'apparences (Base / Or / Cristal / Ombre)
         if (owned) {
             const skinsRow = document.createElement("div");
             skinsRow.className = "shop-skins-row";
@@ -165,7 +164,7 @@ function renderWeaponsShop() {
         const equipped = save.equippedWeapon === item.id;
         const lockedPrestige = Boolean(item.prestigeReq && save.prestige < item.prestigeReq);
         const lvl = getWeaponLevel(item.id);
-        const dmgBonus = lvl - 1;
+        const curStats = getWeaponStats(item, lvl);
 
         const card = document.createElement("div");
         card.className = `shop-item${equipped ? " is-equipped" : ""}`;
@@ -186,12 +185,17 @@ function renderWeaponsShop() {
             card.appendChild(tag);
         }
 
-        if (owned) {
-            const lvlLbl = document.createElement("span");
-            lvlLbl.className = "shop-item-lvl";
-            lvlLbl.textContent = `Niv. ${toRoman(lvl)} • +${dmgBonus} dégât`;
-            card.appendChild(lvlLbl);
-        }
+        const powerTag = document.createElement("span");
+        powerTag.className = `shop-item-tag is-power-${item.id}`;
+        powerTag.textContent = item.powerName;
+        card.appendChild(powerTag);
+
+        const descLbl = document.createElement("span");
+        descLbl.className = "shop-item-power-desc";
+        descLbl.textContent = owned
+            ? `Niv. ${toRoman(lvl)} • +${curStats.dmgBonus} dégât • ${curStats.summary}`
+            : `Niv. I • +${curStats.dmgBonus} dégât • ${curStats.summary}`;
+        card.appendChild(descLbl);
 
         const btn = document.createElement("button");
         btn.type = "button";
@@ -227,19 +231,24 @@ function renderWeaponsShop() {
                 persistSave();
                 updateHud();
                 renderShop();
-                showToast(`⚔️ ${item.name} débloquée !`);
+                showToast(`⚔️ ${item.name} débloquée (${item.powerName}) !`);
             });
         }
         card.appendChild(btn);
 
-        // Amélioration d'arme (Niv. II / III)
         if (owned && lvl < MAX_WEAPON_LEVEL) {
             const nextLvl = lvl + 1;
+            const nextStats = getWeaponStats(item, nextLvl);
+            const dmgDiff = nextStats.dmgBonus - curStats.dmgBonus;
             const cost = item.upgradeCosts?.[nextLvl] || 300;
+            const upgradeDetail = item.id === "sword"
+                ? `+${dmgDiff} dégât`
+                : `+${dmgDiff} • ${nextStats.shortLabel}`;
+
             const upBtn = document.createElement("button");
             upBtn.type = "button";
             upBtn.className = "shop-item-btn btn-upgrade";
-            upBtn.textContent = `⬆️ Niv. ${toRoman(nextLvl)} (+1) • 🪙 ${cost}`;
+            upBtn.textContent = `⬆️ Niv. ${toRoman(nextLvl)} (${upgradeDetail}) • 🪙 ${cost}`;
             upBtn.disabled = save.coins < cost;
             upBtn.addEventListener("click", () => {
                 if (save.coins < cost) return;
@@ -251,7 +260,7 @@ function renderWeaponsShop() {
                 persistSave();
                 updateHud();
                 renderShop();
-                showToast(`🔨 ${item.name} Niveau ${toRoman(nextLvl)} (+${nextLvl - 1} dégât) !`);
+                showToast(`🔨 ${item.name} Niv. ${toRoman(nextLvl)} : +${nextStats.dmgBonus} dégât • ${nextStats.shortLabel} !`);
             });
             card.appendChild(upBtn);
         } else if (owned && lvl >= MAX_WEAPON_LEVEL) {

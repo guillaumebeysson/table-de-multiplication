@@ -2375,3 +2375,124 @@ button:focus-visible {
 .prestige-action-btn.is-confirming {
     background: linear-gradient(135deg, #DC2626, #991B1B);
 }
+
+/* Barre d'état du pouvoir d'arme en combat */
+.weapon-status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin: 0 0 8px;
+}
+
+.weapon-status-bar.hidden {
+    display: none !important;
+}
+
+.ws-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    border: 1.5px solid transparent;
+}
+
+.ws-chip.is-fire {
+    background: #FFEDD5;
+    color: #9A3412;
+    border-color: #FB923C;
+}
+
+.ws-chip.is-bolt {
+    background: #FEF9C3;
+    color: #854D0E;
+    border-color: #FACC15;
+}
+
+.ws-chip.is-ice {
+    background: #E0F2FE;
+    color: #075985;
+    border-color: #38BDF8;
+}
+
+.ws-chip.is-rainbow {
+    background: #FCE7F3;
+    color: #9D174D;
+    border-color: #F472B6;
+}
+
+.ws-chip.is-astral {
+    background: #FEF3C7;
+    color: #92400E;
+    border-color: #F59E0B;
+}
+
+.ws-chip.is-galaxy {
+    background: #EDE9FE;
+    color: #5B21B6;
+    border-color: #A78BFA;
+}
+
+.ws-chip.is-galaxy.is-ready {
+    background: linear-gradient(135deg, #FEF08A, #A855F7);
+    color: #FFFFFF;
+    border-color: #7E22CE;
+    animation: supernovaPulse 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes supernovaPulse {
+    from {
+        transform: scale(1);
+    }
+
+    to {
+        transform: scale(1.06);
+    }
+}
+
+.float-dmg.dmg-ice-block {
+    color: #38BDF8;
+    text-shadow: 0 2px 6px rgba(15, 23, 42, 0.55);
+}
+
+/* Badges de pouvoir dans la boutique */
+.shop-item-power-desc {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #475569;
+    text-align: center;
+    line-height: 1.25;
+    margin: 2px 0 4px;
+}
+
+.shop-item-tag.is-power-fire {
+    background: #FFEDD5;
+    color: #9A3412;
+}
+
+.shop-item-tag.is-power-bolt {
+    background: #FEF9C3;
+    color: #854D0E;
+}
+
+.shop-item-tag.is-power-ice {
+    background: #E0F2FE;
+    color: #075985;
+}
+
+.shop-item-tag.is-power-rainbow {
+    background: #FCE7F3;
+    color: #9D174D;
+}
+
+.shop-item-tag.is-power-astral {
+    background: #FEF3C7;
+    color: #92400E;
+}
+
+.shop-item-tag.is-power-galaxy {
+    background: #EDE9FE;
+    color: #5B21B6;
+}

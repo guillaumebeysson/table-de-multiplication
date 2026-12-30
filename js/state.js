@@ -20,6 +20,9 @@ export const battle = {
     bossHp: BOSS_MAX_HP,
     bossMaxHp: BOSS_MAX_HP,
     heroHp: HERO_MAX_HP,
+    burnPending: 0,
+    iceShields: 0,
+    hitsLanded: 0,
     effectiveOptions: {
         reverse: false,
         missing: false,
@@ -46,6 +49,7 @@ export const battle = {
 export const timers = {
     feedback: null,
     impact: null,
+    doubleHit: null,
     critIndicator: null,
     chrono: null,
     resetConfirm: null,
@@ -61,6 +65,10 @@ export function clearAllBattleTimers() {
     if (timers.impact) {
         clearTimeout(timers.impact);
         timers.impact = null;
+    }
+    if (timers.doubleHit) {
+        clearTimeout(timers.doubleHit);
+        timers.doubleHit = null;
     }
     if (timers.critIndicator) {
         clearTimeout(timers.critIndicator);

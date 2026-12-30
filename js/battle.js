@@ -12,7 +12,7 @@ import {
     getTableRewardConfig
 } from "./config.js";
 import { makeHeroSVG, makePetSVG } from "./svg.js";
-import { BOSSES, SHOP_HEROES, SHOP_WEAPONS, BADGES } from "./data.js";
+import { BOSSES, SHOP_HEROES, SHOP_WEAPONS, BADGES, getWeaponStats } from "./data.js";
 import {
     save,
     persistSave,
@@ -39,6 +39,24 @@ import {
     showScreen,
     updateHud
 } from "./ui.js";
+
+function getCurrentWeaponAndStats() {
+    const weapon = SHOP_WEAPONS.find((w) => w.id === save.equippedWeapon) || SHOP_WEAPONS[0];
+    const level = getWeaponLevel(weapon.id);
+    const stats = getWeaponStats(weapon, level);
+    return { weapon, level, stats };
+}
+
+function ensureWeaponStatusEl() {
+    let node = document.getElementById("weapon-status-bar");
+    if (!node && el.playArea) {
+        node = document.createElement("div");
+        node.id = "weapon-status-bar";
+        node.className = "weapon-status-bar hidden";
+        el.playArea.prepend(node);
+    }
+    return node;
+}
 
 /* -------------------------
    PRÉPARATION DES QUESTIONS & COMBAT
@@ -141,9 +159,14 @@ export function startBattle(mode, config = {}) {
         el.currentTableTitle.textContent = "Calculs difficiles";
     }
 
+    const { stats: weaponStats } = getCurrentWeaponAndStats();
+
     battle.queue = shuffle(pool);
     battle.bossHp = battle.bossMaxHp;
     battle.heroHp = HERO_MAX_HP;
+    battle.burnPending = 0;
+    battle.iceShields = weaponStats.shieldCharges || 0;
+    battle.hitsLanded = 0;
     battle.input = "";
     battle.combo = 0;
     battle.maxCombo = 0;
@@ -216,6 +239,50 @@ export function updateBattleUI() {
     } else {
         el.comboBadge.classList.add("hidden");
     }
+
+    const statusEl = ensureWeaponStatusEl();
+    if (statusEl) {
+        const { weapon, stats } = getCurrentWeaponAndStats();
+        const chips = [];
+
+        if (battle.burnPending > 0) {
+            chips.push(`<span class="ws-chip is-fire">🔥 Brûlure prête (-${battle.burnPending} PV)</span>`);
+        }
+        if (weapon.id === "ice" && battle.iceShields > 0) {
+            chips.push(`<span class="ws-chip is-ice">🧊 Bouclier ×${battle.iceShields}</span>`);
+        }
+        if (weapon.id === "ice" && battle.effectiveOptions.chrono) {
+            const sec = (stats.chronoBonusMs / 1000).toFixed(1).replace(".0", "").replace(".", ",");
+            chips.push(`<span class="ws-chip is-ice">⏱️ +${sec} s</span>`);
+        }
+        if (weapon.id === "bolt") {
+            chips.push(`<span class="ws-chip is-bolt">⚡ Double ${Math.round(stats.doubleChance * 100)}%</span>`);
+        }
+        if (weapon.id === "rainbow") {
+            const bonus = Math.floor(battle.combo / stats.comboStep) * stats.comboDmg;
+            chips.push(`<span class="ws-chip is-rainbow">🌈 Combo +${bonus} dégât</span>`);
+        }
+        if (weapon.id === "astral") {
+            chips.push(`<span class="ws-chip is-astral">🌟 Pièces +${Math.round((stats.coinMult - 1) * 100)}%</span>`);
+        }
+        if (weapon.id === "galaxy") {
+            const inCycle = battle.hitsLanded % stats.supernovaEvery;
+            const isNext = inCycle === stats.supernovaEvery - 1;
+            chips.push(
+                isNext
+                    ? `<span class="ws-chip is-galaxy is-ready">🪐 SUPERNOVA PRÊTE (+${stats.supernovaDmg}) !</span>`
+                    : `<span class="ws-chip is-galaxy">🪐 Supernova ${inCycle}/${stats.supernovaEvery}</span>`
+            );
+        }
+
+        if (chips.length > 0) {
+            statusEl.innerHTML = chips.join("");
+            statusEl.classList.remove("hidden");
+        } else {
+            statusEl.innerHTML = "";
+            statusEl.classList.add("hidden");
+        }
+    }
 }
 
 export function renderQuestionInput() {
@@ -268,14 +335,17 @@ function startChrono() {
     }
     if (!battle.effectiveOptions.chrono) return;
 
+    const { stats: weaponStats } = getCurrentWeaponAndStats();
+    const durationMs = CHRONO_DURATION_MS + (weaponStats.chronoBonusMs || 0);
+
     const started = Date.now();
     el.chronoBarFill.style.width = "100%";
     el.chronoBarFill.classList.remove("is-urgent");
 
     timers.chrono = setInterval(() => {
         if (!battle.isActive || battle.isLocked) return;
-        const left = Math.max(0, CHRONO_DURATION_MS - (Date.now() - started));
-        const pct = (left / CHRONO_DURATION_MS) * 100;
+        const left = Math.max(0, durationMs - (Date.now() - started));
+        const pct = (left / durationMs) * 100;
         el.chronoBarFill.style.width = `${pct}%`;
         el.chronoBarFill.classList.toggle("is-urgent", pct <= 35);
         if (left <= 0) {
@@ -288,6 +358,35 @@ function startChrono() {
 
 function nextQuestion() {
     if (!battle.isActive) return;
+
+    // Pouvoir Brûlure (Boule de feu) : dégâts bonus au début du tour suivant
+    let burnMsg = "";
+    if (battle.burnPending > 0) {
+        const burnDmg = battle.burnPending;
+        battle.burnPending = 0;
+        battle.bossHp = Math.max(0, battle.bossHp - burnDmg);
+
+        triggerClassAnim(el.bossSprite, "anim-hurt", 380);
+        const rect = el.bossSprite.getBoundingClientRect();
+        spawnParticlesAt(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+            16,
+            ["#F97316", "#EF4444", "#FDE047"]
+        );
+        spawnFloatDamage(`-${burnDmg} 🔥`, "dmg-crit", 68, 28);
+        SFX.hit(1);
+        updateBattleUI();
+
+        if (battle.bossHp <= 0) {
+            battle.isLocked = true;
+            el.feedback.textContent = `🔥 KO par brûlure ! (-${burnDmg} PV)`;
+            el.feedback.className = "feedback crit";
+            timers.feedback = setTimeout(() => finishBattle(true), 750);
+            return;
+        }
+        burnMsg = `🔥 Brûlure ! (-${burnDmg} PV)`;
+    }
 
     if (battle.queue.length === 0) {
         if (battle.mode === "table") {
@@ -307,9 +406,16 @@ function nextQuestion() {
     battle.isLocked = false;
     battle.qStartTime = Date.now();
 
-    el.feedback.textContent = "";
-    el.feedback.className = "feedback";
+    if (burnMsg) {
+        el.feedback.textContent = burnMsg;
+        el.feedback.className = "feedback crit";
+    } else {
+        el.feedback.textContent = "";
+        el.feedback.className = "feedback";
+    }
+
     renderQuestionInput();
+    updateBattleUI();
     startCritIndicator();
     startChrono();
 }
@@ -330,46 +436,82 @@ function handleCorrectAnswer() {
     const isCrit = isSpeedCrit || isComboCrit;
 
     battle.combo++;
+    battle.hitsLanded++;
     battle.maxCombo = Math.max(battle.maxCombo, battle.combo);
     battle.attacks++;
     if (isCrit) battle.crits++;
     if (isSpeedCrit) battle.speedCrits++;
 
-    // Dégâts : base (1 ou 2 crit) + bonus arme (+1 par niveau débloqué) + familier
-    const weapon = SHOP_WEAPONS.find((w) => w.id === save.equippedWeapon) || SHOP_WEAPONS[0];
-    const weaponLvl = getWeaponLevel(weapon.id);
-    const weaponBonus = weaponLvl - 1;
+    const { weapon, stats: weaponStats } = getCurrentWeaponAndStats();
+    const weaponBonus = weaponStats.dmgBonus || 0;
     const pet = getEquippedPet();
     const petDmgBonus = pet?.dmgBonus || 0;
     const petCritBonus = isCrit ? (pet?.critDmgBonus || 0) : 0;
 
+    // Pouvoir Rayon magique (bonus selon le combo actuel)
+    const comboBonus = weaponStats.comboStep > 0
+        ? Math.floor(battle.combo / weaponStats.comboStep) * weaponStats.comboDmg
+        : 0;
+
+    // Pouvoir Sceptre Galactique (Supernova tous les N coups)
+    const isSupernova = weaponStats.supernovaEvery > 0 &&
+        (battle.hitsLanded % weaponStats.supernovaEvery === 0);
+    const supernovaBonus = isSupernova ? weaponStats.supernovaDmg : 0;
+
     const baseDmg = isCrit ? 2 : 1;
-    const dmg = baseDmg + weaponBonus + petDmgBonus + petCritBonus;
+    const singleHitDmg = baseDmg + weaponBonus + petDmgBonus + petCritBonus + comboBonus + supernovaBonus;
+
+    // Pouvoir Éclair (chance de double coup)
+    const isDouble = weaponStats.doubleChance > 0 && Math.random() < weaponStats.doubleChance;
+    const dmg = isDouble ? singleHitDmg * 2 : singleHitDmg;
+
     battle.bossHp = Math.max(0, battle.bossHp - dmg);
 
-    // Gains de pièces rééquilibrés selon table, palier et familier
+    // Pouvoir Boule de feu (brûlure au prochain tour si boss encore debout)
+    if (weaponStats.burnDmg > 0 && battle.bossHp > 0) {
+        battle.burnPending = weaponStats.burnDmg;
+    }
+
+    // Gains de pièces rééquilibrés selon table, palier, familier et Lame Astrale
     const reward = getTableRewardConfig(battle.mode, battle.table, battle.mixTables);
     const tierMult = battle.mode === "table" ? (TIERS[battle.tier]?.coinMult || 1) : 1;
     const baseCoin = isCrit ? reward.crit : reward.hit;
     const petCoinBonus = (pet?.coinPerHit || 0) + (isCrit ? (pet?.coinPerCrit || 0) : 0);
-    const coinGain = Math.round(baseCoin * tierMult) + petCoinBonus;
+    const coinMult = weaponStats.coinMult || 1;
+    const coinGain = Math.round((Math.round(baseCoin * tierMult) + petCoinBonus) * coinMult);
     battle.coinsGained += coinGain;
 
     recordHardFactSuccess(battle.currentQ.a, battle.currentQ.b, battle.mode === "hard");
 
-    if (isCrit) {
+    const extras = [];
+    if (comboBonus > 0) extras.push(`🌈+${comboBonus}`);
+    if (weaponStats.burnDmg > 0 && battle.bossHp > 0) extras.push(`🔥 Brûlure`);
+    if (coinMult > 1) extras.push(`+${Math.round((coinMult - 1) * 100)}%🪙`);
+
+    if (isSupernova) {
+        el.feedback.textContent = `🪐 SUPERNOVA ! (-${dmg} PV)`;
+        el.feedback.className = "feedback crit";
+        SFX.crit(8);
+        vibrate([40, 20, 60, 20, 80]);
+    } else if (isDouble) {
+        el.feedback.textContent = `⚡ DOUBLE COUP ! (-${dmg} PV)${isCrit ? " • CRIT" : ""}`;
+        el.feedback.className = "feedback crit";
+        SFX.crit(battle.combo + 2);
+        vibrate([30, 15, 30, 15, 45]);
+    } else if (isCrit) {
         const why = isSpeedCrit && isComboCrit
             ? "Rapide + Série"
             : isSpeedCrit
                 ? "Réponse éclair"
                 : `Série x${battle.combo}`;
-        el.feedback.textContent = `💥 COUP CRITIQUE (-${dmg} PV) • ${why} !`;
+        const extStr = extras.length ? ` • ${extras.join(" ")}` : "";
+        el.feedback.textContent = `💥 CRITIQUE (-${dmg} PV) • ${why}${extStr}`;
         el.feedback.className = "feedback crit";
         SFX.crit(battle.combo);
         vibrate([30, 20, 45]);
     } else {
-        const extra = weaponBonus + petDmgBonus > 0 ? ` (+${weaponBonus + petDmgBonus} bonus)` : "";
-        el.feedback.textContent = `⚔️ Touché ! (-${dmg} PV${extra})`;
+        const extStr = extras.length ? ` • ${extras.join(" ")}` : "";
+        el.feedback.textContent = `⚔️ Touché ! (-${dmg} PV)${extStr}`;
         el.feedback.className = "feedback success";
         SFX.hit(battle.combo);
         vibrate(25);
@@ -378,7 +520,7 @@ function handleCorrectAnswer() {
     el.projectile.textContent = weapon.icon;
     el.projectile.classList.remove("hidden", "fire-hero", "fire-hero-crit", "fire-boss");
     void el.projectile.offsetWidth;
-    el.projectile.classList.add(isCrit ? "fire-hero-crit" : "fire-hero");
+    el.projectile.classList.add(isCrit || isSupernova || isDouble ? "fire-hero-crit" : "fire-hero");
 
     triggerClassAnim(el.heroSprite, "anim-lunge-right", 380);
     if (el.petSprite && !el.petSprite.classList.contains("hidden")) {
@@ -388,21 +530,50 @@ function handleCorrectAnswer() {
     timers.impact = setTimeout(() => {
         if (!battle.isActive) return;
         triggerClassAnim(el.bossSprite, "anim-hurt", 420);
-        triggerClassAnim(el.arena, isCrit ? "shake-heavy" : "shake-light", 420);
-        if (isCrit) {
+        triggerClassAnim(el.arena, isCrit || isSupernova || isDouble ? "shake-heavy" : "shake-light", 420);
+        if (isCrit || isSupernova || isDouble) {
             triggerClassAnim(el.critFlash, "flash-gold", 460);
         }
         const rect = el.bossSprite.getBoundingClientRect();
         spawnParticlesAt(
             rect.left + rect.width / 2,
             rect.top + rect.height / 2,
-            isCrit ? 30 : 14,
-            isCrit ? ["#FDE047", "#F97316", "#FFFFFF", "#EC4899"] : ["#38BDF8", "#FFFFFF", "#4ADE80"]
+            isSupernova ? 44 : (isCrit || isDouble ? 30 : 14),
+            isSupernova
+                ? ["#FDE047", "#A855F7", "#38BDF8", "#FFFFFF", "#EC4899"]
+                : (isCrit || isDouble
+                    ? ["#FDE047", "#F97316", "#FFFFFF", "#EC4899"]
+                    : ["#38BDF8", "#FFFFFF", "#4ADE80"])
         );
-        spawnFloatDamage(isCrit ? `-${dmg} CRIT!` : `-${dmg}`, isCrit ? "dmg-crit" : "dmg-normal", 76, 40);
+        const firstLabel = isSupernova
+            ? `-${dmg} NOVA!`
+            : isDouble
+                ? `-${singleHitDmg}`
+                : isCrit
+                    ? `-${dmg} CRIT!`
+                    : `-${dmg}`;
+        spawnFloatDamage(firstLabel, isCrit || isSupernova || isDouble ? "dmg-crit" : "dmg-normal", 76, 40);
         updateBattleUI();
     }, 200);
 
+    if (isDouble) {
+        timers.doubleHit = setTimeout(() => {
+            if (!battle.isActive) return;
+            triggerClassAnim(el.bossSprite, "anim-hurt", 320);
+            triggerClassAnim(el.arena, "shake-light", 280);
+            const rect = el.bossSprite.getBoundingClientRect();
+            spawnParticlesAt(
+                rect.left + rect.width / 2,
+                rect.top + rect.height / 2,
+                20,
+                ["#FDE047", "#38BDF8", "#FFFFFF"]
+            );
+            spawnFloatDamage(`-${singleHitDmg} ⚡x2!`, "dmg-crit", 68, 26);
+            SFX.hit(battle.combo + 2);
+        }, 420);
+    }
+
+    const waitMs = (isCrit || isSupernova ? FEEDBACK_OK_MS + 180 : FEEDBACK_OK_MS) + (isDouble ? 220 : 0);
     timers.feedback = setTimeout(() => {
         el.projectile.classList.add("hidden");
         if (battle.bossHp <= 0) {
@@ -410,7 +581,7 @@ function handleCorrectAnswer() {
         } else {
             nextQuestion();
         }
-    }, isCrit ? FEEDBACK_OK_MS + 180 : FEEDBACK_OK_MS);
+    }, waitMs);
 }
 
 function handleWrongAnswer(isTimeout = false) {
@@ -423,7 +594,13 @@ function handleWrongAnswer(isTimeout = false) {
     const q = battle.currentQ;
     battle.combo = 0;
     battle.mistakes++;
-    battle.heroHp = Math.max(0, battle.heroHp - 1);
+
+    const blockedByIce = battle.iceShields > 0;
+    if (blockedByIce) {
+        battle.iceShields -= 1;
+    } else {
+        battle.heroHp = Math.max(0, battle.heroHp - 1);
+    }
 
     recordHardFactFail(q.a, q.b);
 
@@ -438,13 +615,21 @@ function handleWrongAnswer(isTimeout = false) {
             ? `${q.expected} × ${q.showB} = ${q.product}`
             : `${q.showA} × ${q.expected} = ${q.product}`;
 
-    el.feedback.textContent = isTimeout
-        ? `⏰ Trop lent ! C'était ${correction}`
-        : `💥 Riposte ! C'était ${correction}`;
-    el.feedback.className = "feedback error";
-
-    SFX.hurt();
-    vibrate([60, 40, 60]);
+    if (blockedByIce) {
+        el.feedback.textContent = isTimeout
+            ? `🧊 Temps écoulé, bouclier de glace ! C'était ${correction}`
+            : `🧊 Riposte bloquée ! C'était ${correction}`;
+        el.feedback.className = "feedback success";
+        SFX.click();
+        vibrate([25, 20, 25]);
+    } else {
+        el.feedback.textContent = isTimeout
+            ? `⏰ Trop lent ! C'était ${correction}`
+            : `💥 Riposte ! C'était ${correction}`;
+        el.feedback.className = "feedback error";
+        SFX.hurt();
+        vibrate([60, 40, 60]);
+    }
 
     const boss = BOSSES[battle.bossId];
     el.projectile.textContent = boss.proj;
@@ -455,10 +640,22 @@ function handleWrongAnswer(isTimeout = false) {
     triggerClassAnim(el.bossSprite, "anim-lunge-left", 420);
     timers.impact = setTimeout(() => {
         if (!battle.isActive) return;
-        triggerClassAnim(el.heroSprite, "anim-hurt", 420);
-        triggerClassAnim(el.arena, "shake-heavy", 420);
-        triggerClassAnim(el.critFlash, "flash-red", 420);
-        spawnFloatDamage("-1 ❤️", "dmg-boss-hit", 24, 42);
+        if (blockedByIce) {
+            const rect = el.heroSprite.getBoundingClientRect();
+            spawnParticlesAt(
+                rect.left + rect.width / 2,
+                rect.top + rect.height / 2,
+                18,
+                ["#E0F2FE", "#38BDF8", "#FFFFFF"]
+            );
+            triggerClassAnim(el.arena, "shake-light", 300);
+            spawnFloatDamage("🧊 BLOQUÉ !", "dmg-ice-block", 24, 40);
+        } else {
+            triggerClassAnim(el.heroSprite, "anim-hurt", 420);
+            triggerClassAnim(el.arena, "shake-heavy", 420);
+            triggerClassAnim(el.critFlash, "flash-red", 420);
+            spawnFloatDamage("-1 ❤️", "dmg-boss-hit", 24, 42);
+        }
         updateBattleUI();
     }, 200);
 
@@ -563,7 +760,12 @@ function finishBattle(won) {
             (battle.effectiveOptions.missing ? 8 : 0) +
             (battle.effectiveOptions.reverse ? 5 : 0);
         const prestigeBonus = save.prestige * 10;
-        bonusCoins = Math.round((reward.winBase + stars * reward.perStar) * tierMult) + optBonus + prestigeBonus;
+        const { stats: weaponStats } = getCurrentWeaponAndStats();
+        const weaponCoinMult = weaponStats.coinMult || 1;
+        bonusCoins = Math.round(
+            (Math.round((reward.winBase + stars * reward.perStar) * tierMult) + optBonus + prestigeBonus) *
+            weaponCoinMult
+        );
         battle.coinsGained += bonusCoins;
 
         save.stats.totalWins++;
